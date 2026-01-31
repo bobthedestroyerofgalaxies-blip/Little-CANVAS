@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Little CANVAS — Paint</title>
+  <style>
+    :root{--bg:#111;--panel:#1b1b1b;--accent:#ff6b6b;--muted:#ddd}
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--muted);font-family:Inter,system-ui,Segoe UI,Arial}
+    .toolbar{position:fixed;left:0;right:0;top:0;height:64px;padding:8px 12px;display:flex;gap:8px;align-items:center;background:linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.15));backdrop-filter:blur(6px);z-index:10}
+    .panel{background:var(--panel);Padding:8px;border-radius:8px;display:flex;gap:8px;align-items:center}
+    button{background:transparent;border:1px solid rgba(255,255,255,.06);color:var(--muted);padding:8px;border-radius:6px;cursor:pointer}
+    button.active{border-color:var(--accent);box-shadow:0 4px 14px rgba(255,107,107,.08)}
+    input[type="color"]{width:40px;height:36px;border:0;padding:0;background:none}
+    label{font-size:13px;color:var(--muted);margin-right:6px}
+    #canvas{display:block;position:fixed;top:64px;left:0;right:0;bottom:0;cursor:crosshair}
+    .spacer{flex:1}
+    .help{font-size:13px;opacity:.9}
+    input[type=range]{width:120px}
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="panel">
+      <label>Color</label>
+      <input id="color" type="color" value="#ff6b6b">
+      <label>Size</label>
+      <input id="size" type="range" min="1" max="80" value="8">
+      <button id="brush" class="active">Brush</button>
+      <button id="eraser">Eraser</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="panel">
+      <button id="download">Download PNG</button>
+      <button id="export">Download HTML</button>
+      <div class="help">Tip: press <strong>c</strong> to clear, <strong>e</strong> for eraser</div>
+    </div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    (function(){
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d', {alpha:true});
+      const colorEl = document.getElementById('color');
+      const sizeEl = document.getElementById('size');
+      const brushBtn = document.getElementById('brush');
+      const eraserBtn = document.getElementById('eraser');
+      const clearBtn = document.getElementById('clear');
+      const downloadBtn = document.getElementById('download');
+      const exportBtn = document.getElementById('export');
+
+      let drawing=false, lastX=0, lastY=0, tool='brush';
+
+      function resize(){
+        const dpr = window.devicePixelRatio || 1;
+        const rect = {width: window.innerWidth, height: window.innerHeight - 64};
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.scale(dpr, dpr);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = 'transparent';
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+      }
+
+      function setTool(t){
+        tool = t;
+        brushBtn.classList.toggle('active', t==='brush');
+        eraserBtn.classList.toggle('active', t==='eraser');
+        if(t==='eraser') ctx.globalCompositeOperation = 'destination-out'; else ctx.globalCompositeOperation = 'source-over';
+      }
+
+      function pointerDown(e){
+        drawing=true;
+        const r = canvas.getBoundingClientRect();
+        lastX = (e.clientX - r.left);
+        lastY = (e.clientY - r.top);
+      }
+      function pointerMove(e){
+        if(!drawing) return;
+        const r = canvas.getBoundingClientRect();
+        const x = (e.clientX - r.left);
+        const y = (e.clientY - r.top);
+        ctx.beginPath();
+        ctx.strokeStyle = colorEl.value;
+        ctx.lineWidth = Number(sizeEl.value);
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(x,y);
+        ctx.stroke();
+        lastX = x; lastY = y;
+      }
+      function pointerUp(){drawing=false}
+
+      // Events
+      window.addEventListener('resize', resize);
+      canvas.addEventListener('pointerdown', pointerDown);
+      window.addEventListener('pointermove', pointerMove);
+      window.addEventListener('pointerup', pointerUp);
+
+      brushBtn.addEventListener('click', ()=>setTool('brush'));
+      eraserBtn.addEventListener('click', ()=>setTool('eraser'));
+      clearBtn.addEventListener('click', ()=>{ if(confirm('Clear the canvas?')) ctx.clearRect(0,0,canvas.width,canvas.height)});
+
+      downloadBtn.addEventListener('click', ()=>{
+        canvas.toBlob(blob=>{
+          const a=document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'little-canvas.png';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        }, 'image/png');
+      });
+
+      exportBtn.addEventListener('click', ()=>{
+        const doc = `<!doctype html>` + document.documentElement.outerHTML;
+        const blob = new Blob([doc], {type:'text/html'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'little-canvas.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e)=>{
+        if(e.key==='c'){ if(confirm('Clear the canvas?')) ctx.clearRect(0,0,canvas.width,canvas.height)}
+        if(e.key==='e') setTool('eraser');
+        if(e.key==='b') setTool('brush');
+      });
+
+      // Init
+      resize();
+      setTool('brush');
+    })();
+  </script>
+</body>
+</html>
